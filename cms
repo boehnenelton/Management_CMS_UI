@@ -1,0 +1,410 @@
+#!/usr/bin/env python3
+"""
+BEJSON Management CLI — terminal-native control over this app's content.
+No web admin needed. Adapted from a third-party CLI tool evaluated for
+value; renamed out of a conflicting "CMS" family into Management, wired
+onto the merged Pages/Landing/SEO/Media/Nav libraries.
+
+Usage:
+    cms init ./my-site "My Site Name"
+    cms page create "About Us" --slug about --status published
+    cms page list
+    cms page publish <id>
+    cms category create "Blog"
+    cms seo set <page-id> --meta-title "About | My Site"
+    cms nav add "Contact" "/pages/contact.html"
+    cms link audit
+    cms build
+
+Author:  Elton Boehnen
+"""
+
+import os
+import sys
+import json as _json
+
+try:
+    import click
+except ImportError:
+    sys.stderr.write("This CLI requires 'click'. Install with: pip install click\n")
+    sys.exit(1)
+
+_THIS_DIR = os.path.dirname(os.path.abspath(__file__))
+_MGMT_DIR = os.path.join(_THIS_DIR, "lib", "Management")
+if _MGMT_DIR not in sys.path:
+    sys.path.insert(0, _MGMT_DIR)
+
+from lib_bejson_Management_cli import ManagementCLIProject
+
+
+def _read_project_version(root: str) -> str:
+    """
+    REMEDIATION (2026-09-21, policy S4.7 standard CLI flags): read
+    directly from bejson_project.json's own Project_Version rather than
+    hardcoding a version string here that would drift out of sync with
+    every future package delivery — same reasoning as app.py's
+    /api/about route.
+    """
+    try:
+        tracker_path = os.path.join(os.path.abspath(root), "bejson_project.json")
+        with open(tracker_path, encoding="utf-8") as f:
+            tracker = _json.load(f)
+        fields = [x["name"] for x in tracker["Fields"]]
+        row = tracker["Values"][0]
+        return row[fields.index("Project_Version")]
+    except Exception:
+        return "unknown"
+
+
+def _get_project(ctx) -> ManagementCLIProject:
+    return ManagementCLIProject(ctx.obj["root"])
+
+
+def _check_exists(project: ManagementCLIProject):
+    if not project.exists():
+        click.echo("No project here. Run: cms init <path> <site-name>", err=True)
+        sys.exit(1)
+
+
+def _print_table(headers, rows):
+    widths = [max(len(str(h)), *(len(str(r[i])) for r in rows)) if rows else len(str(h)) for i, h in enumerate(headers)]
+    click.echo("  ".join(str(h).ljust(w) for h, w in zip(headers, widths)))
+    click.echo("  ".join("-" * w for w in widths))
+    for r in rows:
+        click.echo("  ".join(str(v).ljust(w) for v, w in zip(r, widths)))
+
+
+def _out(ctx, data):
+    if ctx.obj.get("as_json"):
+        click.echo(_json.dumps(data, indent=2, default=str))
+    else:
+        click.echo(data if isinstance(data, str) else _json.dumps(data, indent=2, default=str))
+
+
+@click.group()
+@click.version_option(version=_read_project_version(_THIS_DIR), prog_name="cms")
+@click.option("--root", "-r", default=".", envvar="CMS_ROOT", help="Project root directory.")
+@click.option("--json", "as_json", is_flag=True, help="Output as JSON.")
+@click.pass_context
+def cli(ctx, root, as_json):
+    """Terminal-native content management — no web admin needed."""
+    ctx.ensure_object(dict)
+    ctx.obj["root"] = root
+    ctx.obj["as_json"] = as_json
+
+
+@cli.command("init")
+@click.argument("path")
+@click.argument("site_name")
+def cms_cli_init(path, site_name):
+    """Initialize a new project at PATH with SITE_NAME."""
+    project = ManagementCLIProject(path)
+    if project.exists():
+        click.echo(f"Project already exists at {path}", err=True)
+        sys.exit(1)
+    project.init_project(site_name)
+    click.echo(f"Initialized '{site_name}' at {os.path.abspath(path)}")
+
+
+@cli.command()
+@click.pass_context
+def config(ctx):
+    """Print the current config.json settings and exit (policy S4.7)."""
+    import lib_bejson_Management_config as Config
+    root = os.path.abspath(ctx.obj["root"])
+    _check_exists(_get_project(ctx))
+    settings = Config.management_config_get_settings_list(root)
+    _out(ctx, {s["setting_name"]: s["setting_value"] for s in settings})
+
+
+@cli.command()
+@click.pass_context
+def register(ctx):
+    """
+    Register this project with the master project index (policy S4.7 /
+    S4.6). Requires PROJECT_INDEX_ROOT in the environment — never
+    hardcoded, per policy S4.5. This CLI does not assign a Project_GUID
+    itself (policy S4.6/S7.3: that's the registration tool's job alone);
+    it only invokes it with the exact command policy S4.7 documents.
+    """
+    root = os.path.abspath(ctx.obj["root"])
+    project_index_root = os.environ.get("PROJECT_INDEX_ROOT")
+    if not project_index_root:
+        click.echo("PROJECT_INDEX_ROOT is not set in the environment — cannot register.", err=True)
+        sys.exit(1)
+    register_script = os.path.join(project_index_root, "cli_project_register.py")
+    if not os.path.exists(register_script):
+        click.echo(f"Registration tool not found at {register_script}", err=True)
+        sys.exit(1)
+    import subprocess
+    result = subprocess.run([sys.executable, register_script, "--register", root])
+    sys.exit(result.returncode)
+
+
+@cli.command()
+@click.option("--yes", is_flag=True, help="Skip the confirmation prompt.")
+@click.pass_context
+def reset(ctx, yes):
+    """
+    Factory-reset this project (policy S4.7 / S10.7: one factory-reset
+    routine per project, called by every entry point). The only actual
+    implementation lives in app.py's _factory_reset() — it depends on
+    _ensure_cms_components_registered(), a large inline-template
+    function not worth duplicating or relocating for a CLI convenience
+    flag, especially for a destructive operation where a relocation bug
+    would be costly. Rather than reimplement it here, this calls the
+    exact same routine through the running web app's own
+    /api/factory-reset endpoint — one implementation, two entry points,
+    zero duplicated logic. Requires the web app to be running and an
+    admin_token.txt already generated (i.e. started at least once).
+    """
+    import lib_bejson_Management_config as Config
+    root = os.path.abspath(ctx.obj["root"])
+    _check_exists(_get_project(ctx))
+    if not yes and not click.confirm(
+        "This wipes all Pages, Posts, Categories, Nav, Media, Notes, Tasks, "
+        "Links, and Settings back to factory defaults. Everything is backed "
+        "up first, nothing is permanently destroyed. Continue?"
+    ):
+        click.echo("Aborted.")
+        return
+    token_file = os.path.join(root, "config", "admin_token.txt")
+    if not os.path.exists(token_file):
+        click.echo("No config/admin_token.txt found — start the web app once first so it can generate one.", err=True)
+        sys.exit(1)
+    with open(token_file, encoding="utf-8") as f:
+        token = f.read().strip()
+    cfg = Config.management_config_load(root)
+    port = cfg.get("port", 5030)
+    url = f"http://127.0.0.1:{port}/api/factory-reset"
+    import urllib.request
+    import urllib.error
+    body = _json.dumps({"confirm": "RESET"}).encode("utf-8")
+    req = urllib.request.Request(
+        url, data=body, method="POST",
+        headers={"Content-Type": "application/json", "X-Admin-Token": token},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            result = _json.loads(resp.read().decode("utf-8"))
+    except urllib.error.URLError as e:
+        click.echo(f"Could not reach the running app at {url} — is it running? ({e})", err=True)
+        sys.exit(1)
+    except Exception as e:
+        click.echo(f"Reset failed: {e}", err=True)
+        sys.exit(1)
+    click.echo("Factory reset complete. Backed up to: " + str(result.get("backed_up_to", "?")))
+
+
+@cli.group()
+def page():
+    """Page management."""
+
+
+@page.command("create")
+@click.argument("title")
+@click.option("--slug", default=None)
+@click.option("--status", type=click.Choice(["draft", "published", "archived"]), default="draft")
+@click.option("--author", default=None)
+@click.option("--content-html", default=None)
+@click.option("--category", default=None)
+@click.pass_context
+def page_create(ctx, title, slug, status, author, content_html, category):
+    project = _get_project(ctx); _check_exists(project)
+    pid = project.page_create(title, slug=slug, status=status, author=author,
+                               content_html=content_html, category=category)
+    click.echo(f"Created page {pid}")
+
+
+@page.command("list")
+@click.option("--status", type=click.Choice(["all", "draft", "published", "archived"]), default="all")
+@click.pass_context
+def page_list(ctx, status):
+    project = _get_project(ctx); _check_exists(project)
+    pages = project.page_list(status=status)
+    if ctx.obj.get("as_json"):
+        _out(ctx, pages); return
+    _print_table(["id", "title", "slug", "status"], [[p["id"][:8], p["label"], p["slug"], p["status"]] for p in pages])
+
+
+@page.command("show")
+@click.argument("page_id")
+@click.pass_context
+def page_show(ctx, page_id):
+    project = _get_project(ctx); _check_exists(project)
+    p = project.page_get(page_id)
+    if not p:
+        click.echo("Not found", err=True); sys.exit(1)
+    _out(ctx, p)
+
+
+@page.command("edit")
+@click.argument("page_id")
+@click.option("--title", default=None)
+@click.option("--slug", default=None)
+@click.option("--status", type=click.Choice(["draft", "published", "archived"]), default=None)
+@click.option("--content-html", default=None)
+@click.option("--category", default=None)
+@click.pass_context
+def page_edit(ctx, page_id, title, slug, status, content_html, category):
+    project = _get_project(ctx); _check_exists(project)
+    fields = {}
+    if title: fields["label"] = title
+    if slug: fields["slug"] = slug
+    if status: fields["status"] = status
+    if content_html is not None: fields["content_html"] = content_html
+    if category is not None: fields["category"] = category
+    ok = project.page_update(page_id, **fields)
+    click.echo("Updated" if ok else "Not found")
+
+
+@page.command("publish")
+@click.argument("page_id")
+@click.pass_context
+def page_publish(ctx, page_id):
+    project = _get_project(ctx); _check_exists(project)
+    click.echo("Published" if project.page_publish(page_id) else "Not found")
+
+
+@page.command("archive")
+@click.argument("page_id")
+@click.pass_context
+def page_archive(ctx, page_id):
+    project = _get_project(ctx); _check_exists(project)
+    click.echo("Archived" if project.page_archive(page_id) else "Not found")
+
+
+@page.command("delete")
+@click.argument("page_id")
+@click.confirmation_option(prompt="Delete this page?")
+@click.pass_context
+def page_delete(ctx, page_id):
+    project = _get_project(ctx); _check_exists(project)
+    click.echo("Deleted" if project.page_delete(page_id) else "Not found")
+
+
+@cli.group()
+def category():
+    """Page category management."""
+
+
+@category.command("create")
+@click.argument("name")
+@click.pass_context
+def category_create(ctx, name):
+    project = _get_project(ctx); _check_exists(project)
+    click.echo(f"Created category {project.category_create(name)}")
+
+
+@category.command("list")
+@click.pass_context
+def category_list(ctx):
+    project = _get_project(ctx); _check_exists(project)
+    cats = project.category_list()
+    if ctx.obj.get("as_json"):
+        _out(ctx, cats); return
+    _print_table(["cat_id", "name"], [[c["cat_id"][:8], c["cat_name"]] for c in cats])
+
+
+@category.command("delete")
+@click.argument("cat_id")
+@click.confirmation_option(prompt="Delete this category? Pages will have category unset.")
+@click.pass_context
+def category_delete(ctx, cat_id):
+    project = _get_project(ctx); _check_exists(project)
+    click.echo("Deleted" if project.category_delete(cat_id) else "Not found")
+
+
+@cli.group()
+def seo():
+    """SEO metadata management."""
+
+
+@seo.command("set")
+@click.argument("page_id")
+@click.option("--meta-title", default=None)
+@click.option("--meta-keywords", default=None)
+@click.option("--og-title", default=None)
+@click.option("--og-description", default=None)
+@click.option("--canonical-url", default=None)
+@click.pass_context
+def seo_set(ctx, page_id, meta_title, meta_keywords, og_title, og_description, canonical_url):
+    project = _get_project(ctx); _check_exists(project)
+    fields = {k: v for k, v in {
+        "meta_title": meta_title, "meta_keywords": meta_keywords, "og_title": og_title,
+        "og_description": og_description, "canonical_url": canonical_url,
+    }.items() if v is not None}
+    project.seo_set(page_id, **fields)
+    click.echo("SEO updated")
+
+
+@cli.group()
+def nav():
+    """Site navigation management."""
+
+
+@nav.command("add")
+@click.argument("label")
+@click.argument("url")
+@click.pass_context
+def nav_add(ctx, label, url):
+    project = _get_project(ctx); _check_exists(project)
+    click.echo(f"Added nav link {project.nav_add(label, url)}")
+
+
+@nav.command("list")
+@click.pass_context
+def nav_list(ctx):
+    project = _get_project(ctx); _check_exists(project)
+    items = project.nav_list()
+    if ctx.obj.get("as_json"):
+        _out(ctx, items); return
+    _print_table(["nav_id", "label", "url"], [[n["nav_id"][:8], n["nav_label"], n["nav_url"]] for n in items])
+
+
+@cli.group()
+def link():
+    """Personal links management + health checks."""
+
+
+@link.command("add")
+@click.argument("title")
+@click.argument("url")
+@click.pass_context
+def link_add(ctx, title, url):
+    project = _get_project(ctx); _check_exists(project)
+    click.echo(f"Added link {project.link_add(title, url)}")
+
+
+@link.command("list")
+@click.pass_context
+def link_list(ctx):
+    project = _get_project(ctx); _check_exists(project)
+    links = project.link_list()
+    if ctx.obj.get("as_json"):
+        _out(ctx, links); return
+    _print_table(["id", "title", "url"], [[l["id"][:8], l["label"], l["url"]] for l in links])
+
+
+@link.command("audit")
+@click.pass_context
+def link_audit(ctx):
+    project = _get_project(ctx); _check_exists(project)
+    results = project.link_audit()
+    if ctx.obj.get("as_json"):
+        _out(ctx, results); return
+    _print_table(["title", "url", "status", "reachable"],
+                 [[r["title"], r["url"], r["status_code"], r["reachable"]] for r in results])
+
+
+@cli.command()
+@click.pass_context
+def build(ctx):
+    """Build/export the static homepage."""
+    project = _get_project(ctx); _check_exists(project)
+    result = project.build_site()
+    click.echo(f"Built: {result['path']} ({result['size']} bytes)")
+
+
+if __name__ == "__main__":
+    cli()

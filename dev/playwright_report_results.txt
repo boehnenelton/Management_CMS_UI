@@ -1,0 +1,177 @@
+  Running the updated Playwright test suite (task-
+  49) including modal, Media Picker, and Preview
+  iframe checks. Waiting for completion.
+
+● Explored 5 files (02_desktop_01_pages.png, 05b...)
+● Running (PYTHONDONTWRITEBYT...)
+● Read(/storage/emulated/0/...desktop_01_pages.png)
+  ⎿  Read 800 lines
+● Read(/storage/emulated/0/..._overlay_desktop.png)
+  ⎿  Read 800 lines
+● Read(/storage/emulated/0/..._overlay_desktop.png)
+  ⎿  Read 800 lines
+● Read(/storage/emulated/0/.../08_mobile_pages.png)
+  ⎿  Read 800 lines
+● Read(/storage/emulated/0/...e_modal_new_page.png)
+  ⎿  Read 800 lines
+● Read(/storage/emulated/0/...templates/index.html)
+  ⎿  Read 15 lines
+● Bash(PYTHONDONTWRITEBYTECODE=1 grep -n "Content-
+Security-Policy\|style-src"
+/storage/emulated/0/Admin/Dev/Repos/Management_CMS-
+refactor/app.py)
+  ⎿  123:        "Content-Security-Policy",
+            124:        "default-src 'self'; script-src
+            'self' 'unsafe-inline'; style-src 'self'
+            'unsafe-inline'; "
+            1619:    # Content-Security-Policy blocks the
+            SVG's own script from doing
+            1627:
+            resp.headers["Content-Security-Policy"]
+            "default-src 'none'"
+     ▾ Thought for 5s, 360 tokens
+       Visual inspection of screenshots reveals a severe
+     contrast failure on active navigation elements,
+     where white text renders against a light gray
+     background. DOM-only checks miss this visual defect
+     entirely.
+● Bash(PYTHONDONTWRITEBYTECODE=1 grep -n "becss-nav-
+item--active"
+/storage/emulated/0/Admin/Dev/Repos/Management_CMS-
+refactor/templates/index.html)
+  ⎿  54:.becss-nav-item--active{background:var(--
+     primary);color:#fff}
+            449:      <button class="becss-nav-item
+            becss-nav-item--active"
+            onclick="go('pages',this)"><span
+            class="becss-nav-
+     item__icon">📄</span>Pages</button>
+            694:
+            document.querySelectorAll(".becss-nav-
+     item").forEach(function(b){b.classList.remove("becss
+     -nav-item--active");});
+            696:  if (btn)
+            btn.classList.add("becss-nav-item--active");
+● Read(/storage/e...index.html)
+  ⎿  Read 18 lines (ctrl+o to collapse)
+
+▾ Thought for 5s
+  Specificity rules place both hover and active
+  selectors on equal footing at two class points, ye
+  source order usually favors the latter. Hover
+  persistence traps the element in a hovered state
+  during automated testing, overriding the intended
+  active modifier. Modifying rule precedence or
+  clearing hover states post-click should resolve th
+  visual mismatch.
+  ### Full-Spectrum Playwright Test & Debugging
+  Report — Management_CMS-refactor
+  #### 1. Test Execution Summary
+
+  • Server: python3 app.py started cleanly on
+  http://127.0.0.1:5030 (loopback-only, token auth
+  enabled).
+  • Auth Gate (#authGateOv):
+      • Invalid token correctly rejected with HTTP
+      401 and UI message "Invalid token — try
+      again.".
+      • Valid token from config/admin_token.txt
+      authenticated via /api/auth/check, hid
+      #authGateOv, and loaded the dashboard.
+  • Panels Tested (all 9): pages, posts,
+  categories, navmenu, build, settings, links,
+  notes, todos.
+  • Modals & Overlays Tested: Add Page (#modalOv),
+  Add Post (#modalOv), Manage Categories
+  (#catMgrOv), Site Preview (#previewOv /
+  /preview/index.html), and Mobile Sidebar Drawer
+  (#sidebar / #sidebarOv).
+  • Viewports Tested:
+      • Desktop (1280x720): 0 horizontal overflows
+      across all 9 panels.
+      • Mobile Portrait (360x640): 0 horizontal
+      overflows across all 9 panels; #modalSaveBtn
+      in Add Page remained inside viewport (x:
+      281.8, y: 599.8, w: 60.6, h: 28.2).
+      • Tablet Portrait (768x1024): 0 horizontal
+      overflows across pages, posts, build,
+      settings.
+  • Uncaught JS Exceptions (pageerror): 0.
+  • Unexpected HTTP 4xx/5xx Errors: 0 (aside from
+  the intentional invalid-token 401 check).
+  ──────
+  #### 2. Discovered Issues
+  1. CSP Blocks External Google Fonts Stylesheets
+  (Console Error + Failed Network Request)
+      • Where: app.py:123-124 sets Content-
+      Security-Policy with style-src 'self'
+      'unsafe-inline', while index.html:7-8 (and
+      the built preview page /preview/index.html)
+      requests
+  https://fonts.googleapis.com/css2?....
+      • Observed Error:
+      Loading the stylesheet 'https://fonts.
+      googleapis.com/css2?...' violates the
+      following Content Security Policy directive:
+      "style-src 'self' 'unsafe-inline'". Note
+      that 'style-src-elem' was not explicitly set,
+      so 'style-src' is used as a fallback. The
+      action has been blocked.
+      • Impact: 2 CSP console errors and 2 blocked
+      stylesheet requests (requestfailed: csp) on
+      / and /preview/index.html.
+  2. Active Sidebar Nav Item Becomes Unreadable
+  (White Text on #f5f5f5) on Hover
+      • Where: index.html:53-54
+      • Root Cause: .becss-nav-item:hover has CSS
+      specificity (0, 2, 0) and sets background:
+      var(--bg-alt), whereas .becss-nav-item--
+      active only has specificity (0, 1, 0) and
+      sets background: var(--primary); color: #fff.
+      • Observed Behavior (visible in
+      02_desktop_01_pages.png): When the active
+      nav item is hovered, its background turns
+      light gray (var(--bg-alt)) while its text
+      remains #fff, making the label nearly
+      illegible.
+  3. Preview Iframe Header Brand Text Clipped on
+  Left
+      • Where: Site Preview overlay
+      (/preview/index.html), visible in
+      05b_preview_overlay_desktop.png.
+      • Observed Behavior: In the previewed site's
+      top bar, the Management_CMS brand text is
+      clipped on the left (...MS next to the red
+      cube icon).
+  4. Tri-Color Palette Compliance Below 90%
+  Threshold
+      • Measured: pages panel = 81.5% (347/426),
+      settings panel = 81.4% (342/420).
+      • Top Non-Tri-Color Computed Values: rgb(119,
+      119, 119) (51x), oklch(0.65 0.2 25) (19x),
+      rgb(226, 226, 226) (3–4x), rgb(245, 245,
+      245) (2x).
+  ──────
+  #### 3. Captured Screenshots (images/)
+  21 screenshots saved to :
+
+  • 01_auth_gate_desktop.png
+  • 02_desktop_01_pages.png through
+  02_desktop_09_todos.png (all 9 panels)
+  • 03_modal_new_page_desktop.png,
+  04_modal_new_post_desktop.png
+  • 05b_preview_overlay_desktop.png,
+  06_modal_catmgr_desktop.png
+  • 07_mobile_sidebar_open.png, 08_mobile_pages.
+  png, 08_mobile_posts.png, 08_mobile_build.png,
+  08_mobile_settings.png
+  • 09_mobile_modal_new_page.png, 10_tablet_pages.
+  png
+  ──────
+  Skill Usage Log: Used 3 skills (playwright-
+  termux-automation, playwright-visual-testing,
+  playwright-debugger-auditor).
+
+  Would you like me to fix the CSP font-loading
+  issue, the .becss-nav-item--active:hover
+  contrast bug, and the preview header clipping?

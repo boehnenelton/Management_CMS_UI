@@ -1,6 +1,0 @@
-{
-  "name": "Management CMS (React)",
-  "description": "Relational CMS and static website build pipeline with TS/React compatibility.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}
