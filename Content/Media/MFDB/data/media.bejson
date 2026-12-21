@@ -1,0 +1,64 @@
+{
+  "Format": "BEJSON",
+  "Format_Version": "104",
+  "Format_Creator": "Elton Boehnen",
+  "Parent_Hierarchy": "../104a.mfdb.bejson",
+  "Records_Type": [
+    "Media"
+  ],
+  "Fields": [
+    {
+      "name": "media_id",
+      "type": "string"
+    },
+    {
+      "name": "filename",
+      "type": "string"
+    },
+    {
+      "name": "original_path",
+      "type": "string"
+    },
+    {
+      "name": "file_type",
+      "type": "string"
+    },
+    {
+      "name": "mime_type",
+      "type": "string"
+    },
+    {
+      "name": "file_size_bytes",
+      "type": "integer"
+    },
+    {
+      "name": "width",
+      "type": "integer"
+    },
+    {
+      "name": "height",
+      "type": "integer"
+    },
+    {
+      "name": "file_hash",
+      "type": "string"
+    },
+    {
+      "name": "webp_path",
+      "type": "string"
+    },
+    {
+      "name": "alt_text",
+      "type": "string"
+    },
+    {
+      "name": "created_at",
+      "type": "string"
+    },
+    {
+      "name": "external_url",
+      "type": "string"
+    }
+  ],
+  "Values": []
+}

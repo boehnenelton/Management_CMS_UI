@@ -1,0 +1,88 @@
+{
+  "Format": "BEJSON",
+  "Format_Version": "104",
+  "Format_Creator": "Elton Boehnen",
+  "Parent_Hierarchy": "../104a.mfdb.bejson",
+  "Records_Type": [
+    "Page"
+  ],
+  "Fields": [
+    {
+      "name": "id",
+      "type": "string"
+    },
+    {
+      "name": "category_id_fk",
+      "type": "string"
+    },
+    {
+      "name": "slug",
+      "type": "string"
+    },
+    {
+      "name": "status",
+      "type": "string"
+    },
+    {
+      "name": "page_type",
+      "type": "string"
+    },
+    {
+      "name": "meta_description",
+      "type": "string"
+    },
+    {
+      "name": "layout",
+      "type": "string"
+    },
+    {
+      "name": "content_html",
+      "type": "string"
+    },
+    {
+      "name": "content_markdown",
+      "type": "string"
+    },
+    {
+      "name": "author",
+      "type": "string"
+    },
+    {
+      "name": "featured_image",
+      "type": "string"
+    },
+    {
+      "name": "parent_page_id_fk",
+      "type": "string"
+    },
+    {
+      "name": "sort_order",
+      "type": "integer"
+    },
+    {
+      "name": "created_at",
+      "type": "string"
+    },
+    {
+      "name": "updated_at",
+      "type": "string"
+    },
+    {
+      "name": "title",
+      "type": "string"
+    },
+    {
+      "name": "excerpt",
+      "type": "string"
+    },
+    {
+      "name": "locked_at",
+      "type": "string"
+    },
+    {
+      "name": "locked_by",
+      "type": "string"
+    }
+  ],
+  "Values": []
+}

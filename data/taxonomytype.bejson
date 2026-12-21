@@ -1,0 +1,148 @@
+{
+  "Format": "BEJSON",
+  "Format_Version": "104",
+  "Format_Creator": "Elton Boehnen",
+  "Parent_Hierarchy": "../104a.mfdb.bejson",
+  "Records_Type": [
+    "TaxonomyType"
+  ],
+  "Fields": [
+    {
+      "name": "taxonomy_id",
+      "type": "string"
+    },
+    {
+      "name": "taxonomy",
+      "type": "string"
+    },
+    {
+      "name": "type",
+      "type": "string"
+    },
+    {
+      "name": "category",
+      "type": "string"
+    },
+    {
+      "name": "label",
+      "type": "string"
+    },
+    {
+      "name": "idx_position",
+      "type": "integer"
+    },
+    {
+      "name": "idx_sorting",
+      "type": "string"
+    },
+    {
+      "name": "active",
+      "type": "boolean"
+    },
+    {
+      "name": "hidden",
+      "type": "boolean"
+    },
+    {
+      "name": "mfdb_path",
+      "type": "string"
+    },
+    {
+      "name": "created_at",
+      "type": "string"
+    }
+  ],
+  "Values": [
+    [
+      "cc9fda83-3fe7-40ee-9735-6ca9fa9293bf",
+      "note",
+      null,
+      null,
+      "Notes",
+      0,
+      "default",
+      true,
+      false,
+      "Content/Notes/MFDB/104a.mfdb.bejson",
+      "2026-12-05T19:28:17Z"
+    ],
+    [
+      "c20d126d-5a81-4014-8f85-49c750c8fd76",
+      "task",
+      null,
+      null,
+      "Tasks",
+      0,
+      "default",
+      true,
+      false,
+      "Content/Tasks/MFDB/104a.mfdb.bejson",
+      "2026-12-05T19:28:17Z"
+    ],
+    [
+      "7aa5ad66-92c4-4958-b651-b22fcf3d2976",
+      "link",
+      null,
+      null,
+      "Links",
+      0,
+      "default",
+      true,
+      false,
+      "Content/Links/MFDB/104a.mfdb.bejson",
+      "2026-12-05T19:28:17Z"
+    ],
+    [
+      "f964f0f8-416d-4692-894d-8487a4a9d2e7",
+      "cms_category",
+      "management_cms",
+      "public_hosting",
+      "Category",
+      0,
+      "default",
+      true,
+      false,
+      "Content/Category/MFDB/104a.mfdb.bejson",
+      "2026-12-05T19:28:17Z"
+    ],
+    [
+      "46ef543d-1172-4936-89ea-9681b48159be",
+      "cms_page",
+      "management_cms",
+      "public_hosting",
+      "Page",
+      0,
+      "default",
+      true,
+      false,
+      "Content/Page/MFDB/104a.mfdb.bejson",
+      "2026-12-05T19:28:17Z"
+    ],
+    [
+      "932c52ff-da40-44df-b8fb-bcb9d886e09d",
+      "cms_post",
+      "management_cms",
+      "public_hosting",
+      "Post",
+      0,
+      "default",
+      true,
+      false,
+      "Content/Post/MFDB/104a.mfdb.bejson",
+      "2026-12-05T19:28:17Z"
+    ],
+    [
+      "157fe082-9ebc-4f53-8a5e-93a775648625",
+      "cms_media",
+      "management_cms",
+      "public_hosting",
+      "Media",
+      0,
+      "default",
+      true,
+      false,
+      "Content/Media/MFDB/104a.mfdb.bejson",
+      "2026-12-05T19:28:17Z"
+    ]
+  ]
+}
